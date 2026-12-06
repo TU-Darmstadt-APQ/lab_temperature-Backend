@@ -1,12 +1,13 @@
 name: Trivy vulnerability test
 
 on:
-  workflow_run:
-    workflows: [ "ci" ]
-    types:
-      - completed
+  # Started by the "ci" workflow after it has pushed a new image, so nothing runs (and nothing is
+  # billed) for pushes that did not change the image. Can also be started by hand.
+  workflow_dispatch:
   schedule:
     - cron: '0 0 * * 1'
+permissions: {}
+
 env:
   # Use docker.io for Docker Hub if empty
   REGISTRY: ghcr.io
@@ -15,10 +16,17 @@ env:
 
 jobs:
   build:
-
+    # Includes the matrix tag so master/latest jobs don't cancel each other, and
+    # the event name so the weekly scheduled scan isn't cancelled by one started
+    # after an image push.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ matrix.docker-tag }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
+      packages: read
       security-events: write
 
     strategy:
@@ -26,10 +34,10 @@ jobs:
         docker-tag: [ "master", "latest" ]
 
     steps:
-      # Login against a Docker registry except on PR
+      # Login against a Docker registry
       # https://github.com/docker/login-action
       - name: Log into registry ${{ env.REGISTRY }}
-        uses: docker/login-action@v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -45,7 +53,9 @@ jobs:
       # commit and version the image was built from off its OCI labels (set by
       # docker/metadata-action in the CI workflow) and attribute the results to
       # that git ref instead.
+      # Only needed for the SARIF upload, which is limited to public repositories.
       - name: Determine the git ref the image was built from
+        if: ${{ github.event.repository.private == false }}
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -78,17 +88,57 @@ jobs:
           echo "ref=${ref}" >>"${GITHUB_OUTPUT}"
           echo "sha=${revision}" >>"${GITHUB_OUTPUT}"
 
-      - name: Scan image for vulnerabilities in Docker image ${{ matrix.docker-tag }}
-        uses: aquasecurity/trivy-action@master
+      - name: Scan ${{ env.IMAGE_NAME_LC }} image for vulnerabilities (${{ matrix.docker-tag }})
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:${{ matrix.docker-tag }}'
+          format: 'table'
+          output: 'trivy.txt'
+          hide-progress: true
+          severity: 'HIGH,CRITICAL'
+          exit-code: '1'
+
+      - name: Publish Trivy results to workflow summary (${{ env.IMAGE_NAME_LC }} / ${{ matrix.docker-tag }})
+        if: always()
+        env:
+          DOCKER_TAG: ${{ matrix.docker-tag }}
+        run: |
+          # IMAGE_NAME_LC was written to GITHUB_ENV above, so it is already an environment variable.
+          if [[ -s trivy.txt ]]; then
+            {
+              echo "## Trivy scan: ${IMAGE_NAME_LC}:${DOCKER_TAG}"
+              echo
+              echo '```text'
+              cat trivy.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Trivy scan: ${IMAGE_NAME_LC}:${DOCKER_TAG}" >> "$GITHUB_STEP_SUMMARY"
+            echo "No Trivy output file was produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Generate SARIF only for public repositories, where GitHub code scanning
+      # is available without enabling Code Security for private repositories.
+      # !cancelled() instead of the implicit success(): the scan above exits
+      # non-zero when it finds vulnerabilities, which is exactly when the SARIF
+      # report is needed.
+      - name: Generate SARIF results for public repository
+        if: ${{ !cancelled() && github.event.repository.private == false }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:${{ matrix.docker-tag }}'
           format: 'sarif'
           output: 'trivy-results.sarif'
+          hide-progress: true
+          severity: 'HIGH,CRITICAL'
+          exit-code: '0'
+          skip-setup-trivy: true
 
-      - name: Upload Trivy scan results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v4.39.5
-        if: always()
+      - name: Upload Trivy results to GitHub Code Scanning
+        if: ${{ !cancelled() && github.event.repository.private == false && hashFiles('trivy-results.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: 'trivy-results.sarif'
           ref: ${{ steps.source.outputs.ref }}
           sha: ${{ steps.source.outputs.sha }}
+          category: 'trivy-${{ env.IMAGE_NAME_LC }}-${{ matrix.docker-tag }}'
