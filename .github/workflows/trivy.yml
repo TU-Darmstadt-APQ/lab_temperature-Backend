@@ -1,7 +1,7 @@
 name: Trivy vulnerability test
 
 on:
-  # Started by the "ci" workflow after it has pushed a new image, so nothing runs (and nothing is
+  # Started by the "CI/CD Pipeline" workflow after it has pushed a new image, so nothing runs (and nothing is
   # billed) for pushes that did not change the image. Can also be started by hand.
   workflow_dispatch:
   schedule:
