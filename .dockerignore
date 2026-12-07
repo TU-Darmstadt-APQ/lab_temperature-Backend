@@ -1,0 +1,28 @@
+.git
+.github
+.gitignore
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+env/
+ENV/
+.idea/
+.vscode/
+README.md
+/*.egg-info
+build
+.pre-commit-config.*
+
+# Ignore Docker-related files
+Dockerfile*
+.dockerignore
+
+# Ignore local configuration, it must be supplied at runtime
+.env
+settings.ini
+
+# Tests are not part of the image
+tests/
