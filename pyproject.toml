@@ -23,11 +23,11 @@ classifiers = [
 ]
 keywords = ["IoT", "PID", "PID controller",]
 dependencies = [
-    "typing-extensions; python_version <'3.11'",
-    "aiostream >= 0.7.1,< 0.9.0",
-    "labnode-async >= 0.16.4,< 1.1.0",
+    "typing-extensions~=4.16.0; python_version <'3.11'",
+    "aiostream ~= 0.8.2",
+    "labnode-async ~= 1.0.0",
     "python-decouple ~= 3.8",
-    "tinkerforge-async >= 1.6.1,< 1.8.0",
+    "tinkerforge-async ~= 1.7.0",
 ]
 dynamic = ["version"]
 
@@ -61,8 +61,8 @@ markers = [
 
 [build-system]
 requires = [
-    "setuptools>=82.0.1",
-    "setuptools-scm>=8.0",  # for version_file
+    "setuptools~=84.2.1",
+    "setuptools-scm~=10.3.4",  # for version_file
 ]
 build-backend = "setuptools.build_meta"
 
@@ -72,23 +72,23 @@ py-modules = []
 [dependency-groups]
 # Regenerates the hash-pinned requirements.txt, see scripts/update-requirements.sh
 lock = [
-    "uv>=0.13,<0.14",
+    "uv~=0.13.13",
 ]
 dev = [
-    "black>=26.3.1,<26.11.0",
-    "build>=1.4.3,<1.7.0",
-    "isort>=8.0.1,<9.1.0",
-    "pre_commit>=4.5.1,<4.7.0",
-    "types-simplejson>=3.20.0.20260408,<4.3.1.0",
+    "black~=26.10.1",
+    "build~=1.6.1",
+    "isort~=9.0.2",
+    "pre_commit~=4.6.2",
+    "types-simplejson~=4.3.0.20261112",
     {include-group = "lint"},
     {include-group = "version"},
 ]
 lint = [
-    "mypy>=1.20.1,<2.5.0",
-    "pylint>=4.0.5,<4.2.0",
+    "mypy~=2.4.1",
+    "pylint~=4.1.5",
 ]
 test = [
-    "pytest>=9.0.3,<9.3.0",
+    "pytest~=9.2.0",
 ]
 # Writes _version.py from the git tag, see [tool.setuptools_scm]
 version = [
