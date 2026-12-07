@@ -36,8 +36,13 @@ ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 # Build files
 COPY . ${WORK_DIR}
 WORKDIR ${WORK_DIR}
+# Dependencies come from the hash-pinned requirements.txt, so a build installs exactly the reviewed files. The
+# project itself is then installed without resolving dependencies, and `pip check` fails the build if
+# requirements.txt no longer satisfies the ranges in pyproject.toml.
 # The daemon is started from the source tree, so the leftovers of building the package are not needed in the image.
-RUN pip --python $VIRTUAL_ENV/bin/python install . \
+RUN pip --python $VIRTUAL_ENV/bin/python install --require-hashes -r requirements.txt \
+    && pip --python $VIRTUAL_ENV/bin/python install --no-deps . \
+    && pip --python $VIRTUAL_ENV/bin/python check \
     && rm -rf build ./*.egg-info
 
 # ============================================

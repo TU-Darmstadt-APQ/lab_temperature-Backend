@@ -24,5 +24,6 @@ Dockerfile*
 .env
 settings.ini
 
-# Tests are not part of the image
+# Tests and maintenance scripts are not part of the image
 tests/
+scripts/
