@@ -107,6 +107,8 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+        # setuptools-scm derives the version from the git tags, so fetch the full history with all tags
+        fetch-depth: 0
 
     - name: Set up python ${{ matrix.python-version }}
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -123,19 +125,27 @@ jobs:
         python3 -m pip install --upgrade pip
         python3 -m pip install --require-hashes -r requirements.txt
         python3 -m pip install --no-deps .
-        python3 -m pip install --group test
+        python3 -m pip install --group test --group version
         python3 -m pip check
+
+    # The daemon is not installed as a package, so write _version.py explicitly
+    - name: Write _version.py
+      run: |
+        python3 -m setuptools_scm --force-write-version-files
 
     - name: Run tests
       env:
-        # On a release, the test compares the git tag against the version of the package
+        # On a release, the test compares the git tag against the version setuptools-scm derived from it. They differ
+        # if the tag is not a plain version, e.g. v0.13.0 instead of 0.13.0.
         GIT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       run: |
         pytest --exitfirst --verbose --failed-first
 
   smoke-test:
     name: Run smoke test
-    needs: changes
+    needs:
+      - changes
+      - prepare
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -158,6 +168,9 @@ jobs:
         target: prod
         load: true
         tags: lab-temperature:prod
+        # The same version as in the build job, so that it can reuse the layers
+        build-args: |
+          VERSION=${{ needs.prepare.outputs.version }}
         cache-from: type=gha,scope=linux_amd64
         cache-to: type=gha,scope=linux_amd64,mode=max,ignore-error=true
 
@@ -170,13 +183,9 @@ jobs:
             lab-temperature:prod
 
     - name: Smoke Test
+      env:
+        VERSION: ${{ needs.prepare.outputs.version }}
       run: |
-        VERSION="$(sed -nE 's/^__version__ = "(.+)"$/\1/p' _version.py)"
-        export VERSION
-        if [ -z "$VERSION" ]; then
-          echo "::error::Could not read the version from _version.py"
-          exit 1
-        fi
         # shellcheck disable=SC2016 # expanded by the inner bash
         timeout 30s bash -c 'until docker logs lab-temperature 2>&1 | grep -qF "Starting Daemon v${VERSION}..."; do sleep 2; done'
 
@@ -195,6 +204,7 @@ jobs:
     name: CI passed
     needs:
       - changes
+      - prepare
       - tests
       - smoke-test
     # Always run: a skipped job satisfies a required status check, so a failed job above must not skip this one.
@@ -227,13 +237,36 @@ jobs:
           exit 1
         fi
 
+  # Also runs for pull requests: the smoke test needs the version.
   prepare:
     needs: changes
     # No new image for changes that do not end up in it.
-    if: github.event_name != 'pull_request' && needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Checkout source repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # setuptools-scm derives the version from the git tags, so fetch the full history with all tags
+          fetch-depth: 0
+
+      - name: Set up python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      # The version from the git tag, e.g. 0.13.0, or a development version like 0.13.1.dev3 for the commits after it
+      - name: Determine the version
+        id: version
+        run: |
+          python3 -m pip install --upgrade pip  # --group needs pip 25.1
+          python3 -m pip install --group version
+          version="$(python3 -m setuptools_scm)"
+          echo "Daemon version: ${version}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
       - name: Convert repository name to lowercase
         id: set-variables
         run: |
@@ -257,6 +290,7 @@ jobs:
       meta-json: ${{ steps.meta.outputs.json }}
       meta-labels: ${{ steps.meta.outputs.labels }}
       meta-version: ${{ steps.meta.outputs.version }}
+      version: ${{ steps.version.outputs.version }}
 
   build:
     name: Build and push Docker images
@@ -322,6 +356,8 @@ jobs:
           sbom: true
           outputs: type=image,name=${{ needs.prepare.outputs.image }},push-by-digest=true,name-canonical=true,push=true
           labels: ${{ needs.prepare.outputs.meta-labels }}
+          build-args: |
+            VERSION=${{ needs.prepare.outputs.version }}
           # One cache per platform. linux/amd64 reuses the layers built and cached by the smoke-test job.
           cache-from: type=gha,scope=${{ steps.platform.outputs.value }}
           cache-to: type=gha,scope=${{ steps.platform.outputs.value }},mode=max,ignore-error=true
