@@ -1,52 +1,69 @@
-FROM alpine:3.24.4 AS base
+# The tag is pinned by digest, so a build always starts from the reviewed base image. Dependabot (docker ecosystem)
+# opens a pull request for a new Alpine release or a rebuilt image.
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS base
+# The UID and GID of the unprivileged user can be changed at build time
+ARG WORKER_USER_ID=5555
+ENV APP_USER=worker \
+    APP_USER_ID=${WORKER_USER_ID} \
+    WORK_DIR=/app \
+    VIRTUAL_ENV=/opt/venv \
+    PYTHON_VERSION=3.14.10
+
+# Minimal Python from Alpine's repos (shared by all stages), frozen to the
+# PYTHON_VERSION minor series ("~=" is apk's fuzzy match, so 3.14 -> 3.14.x).
+# PYTHON_VERSION is bumped to the latest patch by the "Update Python version" workflow.
+# The venv symlinks to /usr/bin/python3, so every stage needs this same package.
+RUN apk --no-cache add "python3~=${PYTHON_VERSION}"
+
+# ============================================
+# Stage 1: Build stage
+# ============================================
 FROM base AS builder
 
-COPY . /app
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-RUN COLOUR='\e[1;93m' && \
-  echo -e "${COLOUR}Installing build dependencies...\e[0m" && \
-  apk --no-cache add --virtual=build-dependencies \
-    openssh-client-common \
-    openssh-client-default \
-    git \
-    py3-pip && \
-  echo -e "${COLOUR}Done.\e[0m"
+# Install build dependencies
+RUN apk --no-cache upgrade \
+    && apk add --no-cache py3-pip
 
-# Define the python virtual environment
-ENV VIRTUAL_ENV=/opt/venv
 # Create virtual environment WITHOUT pip/setuptools. Packages are installed from
 # the builder's system pip via `pip --python`, so the venv never contains pip.
 RUN python3 -m venv --without-pip $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-RUN COLOUR='\e[1;93m' && \
-  echo -e "${COLOUR}Installing Labnode PID daemon...\e[0m" && \
-  pip --python $VIRTUAL_ENV/bin/python install ./app && \
-  echo -e "${COLOUR}Done.\e[0m"
+# Build files
+COPY . ${WORK_DIR}
+WORKDIR ${WORK_DIR}
+# The daemon is started from the source tree, so the leftovers of building the package are not needed in the image.
+RUN pip --python $VIRTUAL_ENV/bin/python install . \
+    && rm -rf build ./*.egg-info
 
-FROM base AS runner
-LABEL maintainer="Patrick Baus <patrick.baus@physik.tu-darmstadt.de>"
-LABEL description="Labnode PID controller daemon"
+# ============================================
+# Stage 2: Production stage
+# ============================================
+FROM base AS prod
+LABEL maintainer="Patrick Baus <patrick.baus@physik.tu-darmstadt.de>" \
+      description="Labnode PID controller daemon"
 
-ARG WORKER_USER_ID=5555
-ARG SENSOR_IP=localhost
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="$VIRTUAL_ENV/bin:$PATH"
 
-# Upgrade installed packages,
-# add a user called `worker`
-# Then install Python dependency
-RUN apk --no-cache upgrade && \
-    addgroup -g ${WORKER_USER_ID} worker && \
-    adduser -D -u ${WORKER_USER_ID} -G worker worker && \
-    apk --no-cache add python3
+# Install runtime deps and add an unprivileged user with a fixed UID/GID
+RUN apk --no-cache upgrade \
+    && addgroup -g ${APP_USER_ID} ${APP_USER} \
+    && adduser -D -u ${APP_USER_ID} -G ${APP_USER} ${APP_USER}
 
-COPY --from=builder /opt/venv /opt/venv
+# Copy virtual environment from builder
+COPY --from=builder $VIRTUAL_ENV $VIRTUAL_ENV
+# Copy application code. It stays owned by root, so the unprivileged runtime user can read but not modify it.
+COPY --from=builder ${WORK_DIR} ${WORK_DIR}
+WORKDIR ${WORK_DIR}
 
-# Enable venv
-ENV PATH="/opt/venv/bin:$PATH"
+# Switch to non-root user
+USER ${APP_USER}
 
-COPY --from=builder /app /app
-RUN chown -R worker:worker /app
-
-USER worker
-
-CMD ["python3", "-OO", "-u", "/app/temperature_controller.py"]
+CMD ["python3", "-OO", "temperature_controller.py"]
