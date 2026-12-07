@@ -39,11 +39,18 @@ WORKDIR ${WORK_DIR}
 # Dependencies come from the hash-pinned requirements.txt, so a build installs exactly the reviewed files. The
 # project itself is then installed without resolving dependencies, and `pip check` fails the build if
 # requirements.txt no longer satisfies the ranges in pyproject.toml.
-# The daemon is started from the source tree, so the leftovers of building the package are not needed in the image.
+# The project contains no Python modules (`py-modules = []`), the daemon is started from the source tree. There is no
+# git metadata here for setuptools-scm, and the version of this metadata-only package does not matter, so it gets a
+# fixed placeholder. The leftovers of building the package are not needed in the image.
 RUN pip --python $VIRTUAL_ENV/bin/python install --require-hashes -r requirements.txt \
-    && pip --python $VIRTUAL_ENV/bin/python install --no-deps . \
+    && SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0 pip --python $VIRTUAL_ENV/bin/python install --no-deps . \
     && pip --python $VIRTUAL_ENV/bin/python check \
     && rm -rf build ./*.egg-info
+
+# The version of the daemon, e.g. 0.13.0 or 0.13.1.dev3. The CI/CD pipeline derives it from the git tags with
+# setuptools-scm. The build context contains no git metadata, so it is passed as a build argument.
+ARG VERSION=unknown
+RUN printf '__version__ = "%s"\n' "${VERSION}" > _version.py
 
 # ============================================
 # Stage 2: Production stage

@@ -35,6 +35,11 @@ jobs:
         run: |
           python3 -m pip install --upgrade pip
           python3 -m pip install --group dev .
+      # The daemon is not installed as a package, so write _version.py explicitly. Pylint and MyPy need it to resolve
+      # the import of the version. The version does not matter here, so the shallow checkout is enough.
+      - name: Write _version.py
+        run: |
+          python3 -m setuptools_scm --force-write-version-files
       - name: Cache the pre-commit environments
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
