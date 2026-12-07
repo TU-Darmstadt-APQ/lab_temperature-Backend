@@ -13,13 +13,16 @@ RUN COLOUR='\e[1;93m' && \
   echo -e "${COLOUR}Done.\e[0m"
 
 # Define the python virtual environment
+# Create it WITHOUT pip. Packages are installed from the builder's system pip
+# via `pip --python`, so the venv copied into the runner never contains pip
+# (and the vulnerability findings against the packages pip vendors).
 ENV VIRTUAL_ENV=/opt/venv
-RUN python3 -m venv --upgrade-deps $VIRTUAL_ENV
+RUN python3 -m venv --without-pip $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
 RUN COLOUR='\e[1;93m' && \
   echo -e "${COLOUR}Installing Labnode PID daemon...\e[0m" && \
-  pip install ./app && \
+  pip --python $VIRTUAL_ENV/bin/python install ./app && \
   echo -e "${COLOUR}Done.\e[0m"
 
 FROM base AS runner
