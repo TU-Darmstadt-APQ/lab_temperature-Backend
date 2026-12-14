@@ -7,7 +7,7 @@ ENV APP_USER=worker \
     APP_USER_ID=${WORKER_USER_ID} \
     WORK_DIR=/app \
     VIRTUAL_ENV=/opt/venv \
-    PYTHON_VERSION=3.14.10
+    PYTHON_VERSION=3.14.11
 
 # Minimal Python from Alpine's repos (shared by all stages), frozen to the
 # PYTHON_VERSION minor series ("~=" is apk's fuzzy match, so 3.14 -> 3.14.x).
