@@ -5,6 +5,13 @@
 [![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?style=flat&logo=docker&logoColor=white)](../../pkgs/container/lab_temperature-backend)
 # Labnode PID Demo
 
+<!-- START doctoc generated TOC please keep comment here to allow auto update -->
+<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
+
+- [Versioning](#versioning)
+
+<!-- END doctoc -->
+
 ## Versioning
 I use [SemVer](http://semver.org/) for versioning. For the versions available, see the
 [tags on this repository](../../tags).
