@@ -84,7 +84,7 @@ dev = [
     {include-group = "version"},
 ]
 lint = [
-    "mypy~=2.4.1",
+    "mypy~=2.5.0",
     "pylint~=4.1.5",
 ]
 test = [
