@@ -178,6 +178,7 @@ jobs:
     # has started. The smoke test therefore only makes sure, that the image contains a working Python environment and
     # the daemon starts.
     - name: Start container
+      id: start
       run: |
         docker run -d --name lab-temperature \
             lab-temperature:prod
@@ -190,11 +191,11 @@ jobs:
         timeout 30s bash -c 'until docker logs lab-temperature 2>&1 | grep -qF "Starting Daemon v${VERSION}..."; do sleep 2; done'
 
     - name: Show container logs
-      if: always()
+      if: always() && steps.start.outcome != 'skipped'
       run: docker logs lab-temperature || true
 
     - name: Cleanup
-      if: always()
+      if: always() && steps.start.outcome != 'skipped'
       run: docker rm -f lab-temperature
 
   # The one status check to require in the rulesets. It summarises the jobs it needs, so the rulesets do not have to
