@@ -21,7 +21,7 @@ repos:
     hooks:
     -   id: pyupgrade
         # The oldest Python version supported, see requires-python in pyproject.toml
-        args: [ --py310-plus ]
+        args: [ --py312-plus ]
 -   repo: https://github.com/psf/black
     rev: d90b523343f036139c25bec90a5f3cc13945b33f  # frozen: 26.12.0
     hooks:

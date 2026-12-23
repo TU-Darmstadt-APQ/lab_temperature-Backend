@@ -6,11 +6,9 @@ authors = [
 description = "Python3 PID demo for the Labnode PID controller"
 readme = "README.md"
 license = "GPL-3.0-or-later"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 classifiers = [
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -23,11 +21,10 @@ classifiers = [
 ]
 keywords = ["IoT", "PID", "PID controller",]
 dependencies = [
-    "typing-extensions~=4.16.0; python_version <'3.11'",
     "aiostream ~= 0.8.2",
-    "labnode-async ~= 1.0.0",
+    "labnode-async ~= 1.4.0",
     "python-decouple ~= 3.8",
-    "tinkerforge-async ~= 1.7.0",
+    "tinkerforge-async ~= 3.4.0",
 ]
 dynamic = ["version"]
 
