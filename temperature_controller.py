@@ -133,13 +133,13 @@ class Controller:
         """
         # configure the PID controller
         await asyncio.gather(
-            controller.set_lower_output_limit(0),
-            controller.set_upper_output_limit(0xFFF),  # 12-bit DAC
-            controller.set_dac_gain(pid_config["enable_gain"]),  # Enable 10 V output (Gain x2)
-            controller.set_timeout(pid_config["timeout"]),  # time in seconds
-            controller.set_pid_feedback_direction(FeedbackDirection.NEGATIVE),
-            controller.set_auto_resume(pid_config["enable_autoresume"]),
-            controller.set_secondary_pid_update_interval(pid_config["update_interval"]),  # time in seconds
+            controller.set_lower_output_limit(limit=0),
+            controller.set_upper_output_limit(limit=0xFFF),  # 12-bit DAC
+            controller.set_dac_gain(enable=pid_config["enable_gain"]),  # Enable 10 V output (Gain x2)
+            controller.set_timeout(timeout=pid_config["timeout"]),  # time in seconds
+            controller.set_pid_feedback_direction(feedback=FeedbackDirection.NEGATIVE),
+            controller.set_auto_resume(value=pid_config["enable_autoresume"]),
+            controller.set_secondary_pid_update_interval(value=pid_config["update_interval"]),  # time in seconds
             # Those values need some explanation:
             # The target is an unsigned Qm.n 32-bit number, which is positive (>=0) See this link
             # for details: https://en.wikipedia.org/wiki/Q_%28number_format%29
@@ -155,22 +155,22 @@ class Controller:
             # kp: dac_bit_values / K * 165 / 2**16 (adc_bit_values / K) in Q12.20 notation
             # ki: dac_bit_values / (K s) * 165 / 2**16 (adc_bit_values / K) in Q12.20 notation
             # kd: dac_bit_values * s / K * 165 / 2**16 (adc_bit_values / K) in Q12.20 notation
-            controller.set_kp(pid_config["primary_pid"]["kp"] * 165 / 2**16 * 2**20, config_id=0),
-            controller.set_ki(pid_config["primary_pid"]["ki"] * 165 / 2**16 * 2**20, config_id=0),
-            controller.set_kd(pid_config["primary_pid"]["kd"] * 165 / 2**16 * 2**20, config_id=0),
+            controller.set_kp(kp=pid_config["primary_pid"]["kp"] * 165 / 2**16 * 2**20, config_id=0),
+            controller.set_ki(ki=pid_config["primary_pid"]["ki"] * 165 / 2**16 * 2**20, config_id=0),
+            controller.set_kd(kd=pid_config["primary_pid"]["kd"] * 165 / 2**16 * 2**20, config_id=0),
             # To ensure the input is always positive, we add 40 K
             controller.set_setpoint(
-                max(int((pid_config["primary_pid"]["setpoint"] + 40) / 165 * 2**16), 0), config_id=0
+                value=max(int((pid_config["primary_pid"]["setpoint"] + 40) / 165 * 2**16), 0), config_id=0
             ),
             # And the configuration for the secondary PID
-            controller.set_kp(pid_config["secondary_pid"]["kp"] * 165 / 2**16 * 2**20, config_id=1),
-            controller.set_ki(pid_config["secondary_pid"]["ki"] * 165 / 2**16 * 2**20, config_id=1),
-            controller.set_kd(pid_config["secondary_pid"]["kd"] * 165 / 2**16 * 2**20, config_id=1),
+            controller.set_kp(kp=pid_config["secondary_pid"]["kp"] * 165 / 2**16 * 2**20, config_id=1),
+            controller.set_ki(ki=pid_config["secondary_pid"]["ki"] * 165 / 2**16 * 2**20, config_id=1),
+            controller.set_kd(kd=pid_config["secondary_pid"]["kd"] * 165 / 2**16 * 2**20, config_id=1),
             controller.set_setpoint(
-                max(int((pid_config["secondary_pid"]["setpoint"] + 40) / 165 * 2**16), 0), config_id=1
+                value=max(int((pid_config["secondary_pid"]["setpoint"] + 40) / 165 * 2**16), 0), config_id=1
             ),
-            controller.set_enabled(True),
-            controller.set_secondary_config(1),  # Set the secondary PID controller to use config #1
+            controller.set_enabled(enabled=True),
+            controller.set_secondary_config(config_id=1),  # Set the secondary PID controller to use config #1
         )
         # Now pull the data from the input queue and feed it to the PID controller
         data_stream = stream.call(input_queue.get) | pipe.cycle()
@@ -178,7 +178,9 @@ class Controller:
             async for item in streamer:
                 # The queued items are temperature values in K,
                 # so we need to convert them to the units of the PID as detailed above
-                await controller.set_input(int((item - Decimal("273.15") + 40) / 165 * 2**16), return_output=False)
+                await controller.set_input(
+                    value=int((item - Decimal("273.15") + 40) / 165 * 2**16), return_output=False
+                )
 
     async def run(self) -> None:  # pylint: disable=too-many-locals
         """
