@@ -32,7 +32,7 @@ from contextlib import AsyncExitStack
 from decimal import Decimal
 from typing import TypedDict, cast
 
-from aiostream import pipe, stream
+from aiostream import Stream, pipe, stream
 from labnode_async import FeedbackDirection
 from labnode_async import IPConnection as LabnodeIPConnection
 from labnode_async import PidController
@@ -107,7 +107,7 @@ class Controller:
         sensor: BrickletTemperature | BrickletTemperatureV2 | None = None
         async for _, device in ipcon.read_enumeration():
             if device.uid == sensor_uid:
-                sensor = device
+                sensor = cast(BrickletTemperature | BrickletTemperatureV2, device)
                 self.__logger.info(
                     "Found Tinkerforge sensor %i (%s) at '%s:%i",
                     sensor_uid,
@@ -118,7 +118,8 @@ class Controller:
                 break
         # Once we have the sensor, read it at the configured interval
         if sensor:
-            data_stream = stream.call(sensor.get_temperature) | pipe.cycle() | pipe.spaceout(interval)
+            source: Stream[Decimal] = stream.call(sensor.get_temperature)
+            data_stream = source | pipe.cycle() | pipe.spaceout(interval)
             async with data_stream.stream() as streamer:
                 async for item in streamer:
                     output_queue.put_nowait(item)
@@ -163,17 +164,17 @@ class Controller:
             # kp: dac_bit_values / K * 165 / 2**16 (adc_bit_values / K) in Q12.20 notation
             # ki: dac_bit_values / (K s) * 165 / 2**16 (adc_bit_values / K) in Q12.20 notation
             # kd: dac_bit_values * s / K * 165 / 2**16 (adc_bit_values / K) in Q12.20 notation
-            controller.set_kp(kp=pid_config["primary_pid"]["kp"] * 165 / 2**16 * 2**20, config_id=0),
-            controller.set_ki(ki=pid_config["primary_pid"]["ki"] * 165 / 2**16 * 2**20, config_id=0),
-            controller.set_kd(kd=pid_config["primary_pid"]["kd"] * 165 / 2**16 * 2**20, config_id=0),
+            controller.set_kp(kp=int(pid_config["primary_pid"]["kp"] * 165 / 2**16 * 2**20), config_id=0),
+            controller.set_ki(ki=int(pid_config["primary_pid"]["ki"] * 165 / 2**16 * 2**20), config_id=0),
+            controller.set_kd(kd=int(pid_config["primary_pid"]["kd"] * 165 / 2**16 * 2**20), config_id=0),
             # To ensure the input is always positive, we add 40 K
             controller.set_setpoint(
                 value=max(int((pid_config["primary_pid"]["setpoint"] + 40) / 165 * 2**16), 0), config_id=0
             ),
             # And the configuration for the secondary PID
-            controller.set_kp(kp=pid_config["secondary_pid"]["kp"] * 165 / 2**16 * 2**20, config_id=1),
-            controller.set_ki(ki=pid_config["secondary_pid"]["ki"] * 165 / 2**16 * 2**20, config_id=1),
-            controller.set_kd(kd=pid_config["secondary_pid"]["kd"] * 165 / 2**16 * 2**20, config_id=1),
+            controller.set_kp(kp=int(pid_config["secondary_pid"]["kp"] * 165 / 2**16 * 2**20), config_id=1),
+            controller.set_ki(ki=int(pid_config["secondary_pid"]["ki"] * 165 / 2**16 * 2**20), config_id=1),
+            controller.set_kd(kd=int(pid_config["secondary_pid"]["kd"] * 165 / 2**16 * 2**20), config_id=1),
             controller.set_setpoint(
                 value=max(int((pid_config["secondary_pid"]["setpoint"] + 40) / 165 * 2**16), 0), config_id=1
             ),
@@ -181,7 +182,8 @@ class Controller:
             controller.set_secondary_config(config_id=1),  # Set the secondary PID controller to use config #1
         )
         # Now pull the data from the input queue and feed it to the PID controller
-        data_stream = stream.call(input_queue.get) | pipe.cycle()
+        source: Stream[Decimal] = stream.call(input_queue.get)
+        data_stream = source | pipe.cycle()
         async with data_stream.stream() as streamer:
             async for item in streamer:
                 # The queued items are temperature values in K,
