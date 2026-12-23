@@ -33,16 +33,24 @@ from decimal import Decimal
 from typing import TypedDict, cast
 
 from aiostream import pipe, stream
-from decouple import UndefinedValueError, config
 from labnode_async import FeedbackDirection
 from labnode_async import IPConnection as LabnodeIPConnection
 from labnode_async import PidController
 from tinkerforge_async import IPConnectionAsync
 from tinkerforge_async.bricklet_temperature import BrickletTemperature
 from tinkerforge_async.bricklet_temperature_v2 import BrickletTemperatureV2
-from tinkerforge_async.ip_connection_helper import base58decode, base58encode
+from tinkerforge_async.ip_connection_helper import base58encode
 
 from _version import __version__
+from controller_settings import (
+    ControllerSettings,
+    OutputSettings,
+    PidSettings,
+    PrimaryPidSettings,
+    SecondaryPidSettings,
+    SensorSettings,
+)
+from settings_sources import SettingsError, load_settings
 
 
 class PidParameters(TypedDict):
@@ -196,40 +204,42 @@ class Controller:
         for sig in signals:
             asyncio.get_running_loop().add_signal_handler(sig, lambda: asyncio.create_task(self.shutdown()))
 
-        # Read either environment variable, settings.ini or .env file
+        # Read the environment variables, the secret files (NAME_FILE) and the .env file
         try:
-            controller_host = config("CONTROLLER_IP")
-            controller_port = config("CONTROLLER_PORT", cast=int, default=4223)
-            sensor_host = config("SENSOR_IP")
-            sensor_port = config("SENSOR_PORT", cast=int, default=4223)
-            sensor_uid = config("SENSOR_UID")
-            try:
-                sensor_uid = int(sensor_uid)
-            except ValueError:
-                # We need to convert the value from base58 encoding to an integer
-                sensor_uid = base58decode(sensor_uid)
-
-            pid_config: PidConfig = {
-                "primary_pid": {
-                    "kp": config("PRIMARY_PID_KP", cast=float),
-                    "ki": config("PRIMARY_PID_KI", cast=float),
-                    "kd": config("PRIMARY_PID_KD", cast=float),
-                    "setpoint": config("PRIMARY_PID_SETPOINT", cast=float),
-                },
-                "secondary_pid": {
-                    "kp": config("SECONDARY_PID_KP", cast=float),
-                    "ki": config("SECONDARY_PID_KI", cast=float),
-                    "kd": config("SECONDARY_PID_KD", cast=float),
-                    "setpoint": config("SECONDARY_PID_SETPOINT", cast=float),
-                },
-                "update_interval": config("PID_INTERVAL", cast=float),
-                "timeout": config("PID_TIMEOUT", cast=float),
-                "enable_gain": config("OUTPUT_ENABLE_GAIN", cast=bool, default=True),
-                "enable_autoresume": config("AUTO_RESUME", cast=bool, default=True),
-            }
-        except UndefinedValueError as exc:
-            self.__logger.error("Environment variable undefined: %s", exc)
+            controller_settings, sensor_settings, primary_pid, secondary_pid, pid_settings, output_settings = (
+                load_settings(
+                    ControllerSettings,
+                    SensorSettings,
+                    PrimaryPidSettings,
+                    SecondaryPidSettings,
+                    PidSettings,
+                    OutputSettings,
+                )
+            )
+        except SettingsError as exc:
+            self.__logger.error("Cannot start the daemon. %s", exc)
             return
+
+        controller_host, controller_port = controller_settings.ip, controller_settings.port
+        sensor_host, sensor_port, sensor_uid = sensor_settings.ip, sensor_settings.port, sensor_settings.uid
+        pid_config: PidConfig = {
+            "primary_pid": {
+                "kp": primary_pid.kp,
+                "ki": primary_pid.ki,
+                "kd": primary_pid.kd,
+                "setpoint": primary_pid.setpoint,
+            },
+            "secondary_pid": {
+                "kp": secondary_pid.kp,
+                "ki": secondary_pid.ki,
+                "kd": secondary_pid.kd,
+                "setpoint": secondary_pid.setpoint,
+            },
+            "update_interval": pid_settings.interval,
+            "timeout": pid_settings.timeout,
+            "enable_gain": output_settings.output_enable_gain,
+            "enable_autoresume": output_settings.auto_resume,
+        }
 
         async with AsyncExitStack() as stack:
             tasks: set[asyncio.Task] = set()
