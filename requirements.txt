@@ -81,31 +81,27 @@ cobs==1.2.3 \
     --hash=sha256:ea4bec83ac5868b0bb3f5b00a4a076583a9c8dcbcddb5137b98370cd4821b3a0 \
     --hash=sha256:f6c243b419840aa8da01cfbf5e7001e744b4db1db6d5ec4e48febf369a094756
     # via labnode-async
-labnode-async==1.0.0 \
-    --hash=sha256:045cdbd1bdb2ad059e8aed3be164fccd0fb9fbad975169c45bdf8a705ff17e04 \
-    --hash=sha256:04814b41dfd3df85e741a905dc4d29894fe5ee3451097ad0afdc3eb309b0a7ce
+labnode-async==1.4.0 \
+    --hash=sha256:4b9d7650b76bead0836a52c6b44dd38164d1c8446fcf177b862d1cb96620b868 \
+    --hash=sha256:4c26ca6a6b6847edae337106b604f8c85b9a92057a2e82e68c0f5adefe77cadb
     # via labtemperature-controller (pyproject.toml)
 pyserial==3.5 \
     --hash=sha256:3c77e014170dfffbd816e6ffc205e9842efb10be9f58ec16d3e8675b4925cddb \
     --hash=sha256:c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0
-    # via pyserial-asyncio
-pyserial-asyncio==0.6 \
-    --hash=sha256:b6032923e05e9d75ec17a5af9a98429c46d2839adfaf80604d52e0faacd7a32f \
-    --hash=sha256:de9337922619421b62b9b1a84048634b3ac520e1d690a674ed246a2af7ce1fc5
+    # via pyserial-asyncio-fast
+pyserial-asyncio-fast==0.16 \
+    --hash=sha256:88939d94e341a04c0c8bc3c1ed4e874439cb5a1e21ccfb0fd7315a8e45df1687 \
+    --hash=sha256:fd52643380406739d777014b0aea0873d756b542eb62f7556567239cec007115
     # via labnode-async
 python-decouple==3.8 \
     --hash=sha256:ba6e2657d4f376ecc46f77a3a615e058d93ba5e465c01bbe57289bfb7cce680f \
     --hash=sha256:d0d45340815b25f4de59c974b855bb38d03151d81b037d9e3f463b0c9f8cbd66
     # via labtemperature-controller (pyproject.toml)
-tinkerforge-async==1.7.0 \
-    --hash=sha256:43183402e1155fd0734dff4ee02ec11628ec5bef1fe8ec83dbaafa8cbfb2f10e \
-    --hash=sha256:f5d347d8949cee46668327a7c16f709b5e717478195440ade152743992f727f9
+tinkerforge-async==3.4.0 \
+    --hash=sha256:385c8f291fecbbcfbf4d2431dfbd3f13067b7dcb69a8324e000eae94a9a5fb25 \
+    --hash=sha256:9030154a25a608b0d50d62039a21eae5c209ca5de2e77b23ecc4eb27990a777b
     # via labtemperature-controller (pyproject.toml)
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
-    # via
-    #   labtemperature-controller (pyproject.toml)
-    #   aiostream
-    #   labnode-async
-    #   tinkerforge-async
+    # via aiostream
