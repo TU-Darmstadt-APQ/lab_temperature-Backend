@@ -80,6 +80,7 @@ dev = [
     "pre_commit~=4.6.2",
     "types-simplejson~=4.3.0.20261217",
     {include-group = "lint"},
+    {include-group = "test"},
     {include-group = "version"},
 ]
 lint = [
