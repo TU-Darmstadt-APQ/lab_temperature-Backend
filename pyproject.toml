@@ -85,7 +85,7 @@ dev = [
 ]
 lint = [
     "mypy~=2.5.0",
-    "pylint~=4.1.5",
+    "pylint~=4.2.1",
     "pylint-pydantic~=0.4.1",
 ]
 test = [
